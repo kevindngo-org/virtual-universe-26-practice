@@ -91,6 +91,26 @@
     details[open] summary { color: var(--ink); font-weight: 600; }
     details p { font-size: .93em; line-height: 1.6; margin: 0 0 14px; color: var(--muted); }
     code { font-family: "SFMono-Regular", Consolas, monospace; font-size: .9em; color: var(--ink); background: #f0f3f1; border: 1px solid #e3e9e5; border-radius: 3px; padding: 1px 3px; overflow-wrap: anywhere; }
+    .highlights { max-width: var(--content-width); margin: 0 auto 28px; padding: 48px 54px 40px; border: 1px solid var(--line); }
+    .highlights-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px 32px; flex-wrap: wrap; margin-bottom: 20px; }
+    .highlights-head .description { margin: 0; }
+    .topic-filters { display: flex; gap: 8px; flex-wrap: wrap; margin: 0 0 8px; }
+    .topic-filter { cursor: pointer; border: 1px solid var(--line); border-radius: 24px; background: #fff; color: var(--muted); padding: 7px 14px; min-height: 36px; font-size: 12px; }
+    .topic-filter:hover { border-color: var(--green); color: #096b26; }
+    .topic-filter[aria-pressed="true"] { border-color: var(--green); background: var(--green); color: #fff; }
+    .topic-filter .count { margin-left: 2px; font-variant-numeric: tabular-nums; }
+    .topic-filter:disabled { cursor: progress; }
+    .highlights-status { min-height: 20px; margin: 0 0 12px; color: var(--muted); font-size: 12px; line-height: 1.6; }
+    .highlights-status[data-state="error"] { color: #a40e26; }
+    .highlights-status .replay { margin-left: 8px; }
+    .highlight-list { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); transition: opacity .2s ease-out; }
+    .highlight-list[aria-busy="true"] { opacity: .5; }
+    .highlight { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 6px 32px; padding: 20px 0; border-bottom: 1px solid var(--line); }
+    .highlight-topic { margin: 0 0 4px; color: #096b26; font-size: 12px; }
+    .highlight h3 { margin: 0; font-size: 17px; font-weight: 600; letter-spacing: -.01em; line-height: 1.35; }
+    .highlight-summary { margin: 0 0 8px; color: var(--muted); font-size: 14px; line-height: 1.5; max-width: 60ch; }
+    .highlight-try { margin: 0; font-size: 12px; line-height: 1.5; color: var(--ink); }
+    .highlight-try strong { font-weight: 600; margin-right: 6px; }
     .keynote-cta { max-width: var(--content-width); margin-inline: auto; padding: 48px 24px; text-align: center; background: var(--field); border: 1px solid var(--line); border-top: 3px solid var(--green); }
     .keynote-cta .description { margin-inline: auto; }
     footer { max-width: var(--content-width); margin-inline: auto; padding: 20px 26px; display: flex; justify-content: space-between; gap: 12px 24px; flex-wrap: wrap; font-size: 12px; line-height: 1.5; color: var(--muted); }
@@ -114,6 +134,11 @@
       .copilot-intro .description { font-size: 15px; }
       .conversation { max-width: 480px; gap: 16px; }
       footer { padding: 18px 20px; border-top: 0; }
+      .highlights { padding: 36px 24px 28px; border-inline: 0; }
+      .highlight { grid-template-columns: 1fr; padding: 16px 0; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .highlight-list { transition: none; }
     }
     @media (max-width: 380px) {
       .masthead, .intro { padding-inline: 16px; }
@@ -203,6 +228,17 @@
           </div>
         </section>
       </div>
+      <section class="highlights" id="highlights" aria-labelledby="highlights-heading" data-api-base="http://localhost:3001">
+        <div class="highlights-head">
+          <div>
+            <h2 id="highlights-heading">Keynote highlights</h2>
+            <p class="description">What was announced on stage, and where to try it.</p>
+          </div>
+        </div>
+        <div class="topic-filters" role="group" aria-label="Filter highlights by topic" id="topic-filters"></div>
+        <p class="highlights-status" id="highlights-status" role="status" aria-live="polite">Loading highlights&hellip;</p>
+        <ul class="highlight-list" id="highlight-list" aria-labelledby="highlights-heading" aria-busy="true"></ul>
+      </section>
       <section class="keynote-cta" aria-labelledby="keynote-heading">
         <h2 id="keynote-heading">Catch up on the keynote highlights</h2>
         <p class="description">Explore the biggest announcements from GitHub Universe and see what's next.</p>
@@ -330,6 +366,113 @@ without leaving the terminal.</span>` }
       stepList.hidden = false;
       stepList.replaceChildren(...messages[index][2].map(step => Object.assign(document.createElement('li'), { textContent: step })));
     }));
+
+    (() => {
+      const section = document.getElementById('highlights');
+      const apiBase = (section.dataset.apiBase || 'http://localhost:3001').replace(/\/+$/, '');
+      const filterGroup = document.getElementById('topic-filters');
+      const status = document.getElementById('highlights-status');
+      const list = document.getElementById('highlight-list');
+      let activeTopic = '';
+      let controller;
+
+      const el = (tag, props = {}, children = []) => {
+        const node = Object.assign(document.createElement(tag), props);
+        node.append(...children);
+        return node;
+      };
+      const text = value => (typeof value === 'string' ? value : '');
+
+      async function getJson(path, signal) {
+        const response = await fetch(apiBase + path, { signal, headers: { Accept: 'application/json' } });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        return response.json();
+      }
+
+      function showError(message, retry) {
+        status.dataset.state = 'error';
+        list.setAttribute('aria-busy', 'false');
+        status.replaceChildren(message);
+        if (retry) status.append(el('button', { type: 'button', className: 'replay', textContent: 'Try again', onclick: retry }));
+      }
+
+      function setStatus(message) {
+        delete status.dataset.state;
+        status.replaceChildren(message);
+      }
+
+      function renderFilters(topics) {
+        const options = [{ name: '', label: 'All', count: topics.reduce((sum, topic) => sum + (Number(topic.count) || 0), 0) }]
+          .concat(topics.map(topic => ({ name: text(topic.name), label: text(topic.name), count: Number(topic.count) || 0 })))
+          .filter(option => option.name || option.label === 'All');
+        filterGroup.replaceChildren(...options.map(option => el('button', {
+          type: 'button',
+          className: 'topic-filter',
+          onclick: () => loadHighlights(option.name)
+        }, [option.label, ' ', el('span', { className: 'count', textContent: String(option.count) })])));
+        filterGroup.querySelectorAll('button').forEach((button, index) => { button.dataset.topic = options[index].name; });
+        updatePressed();
+      }
+
+      function updatePressed() {
+        filterGroup.querySelectorAll('button').forEach(button => {
+          button.setAttribute('aria-pressed', String(button.dataset.topic === activeTopic));
+        });
+      }
+
+      function renderHighlights(highlights) {
+        list.replaceChildren(...highlights.map(item => el('li', { className: 'highlight' }, [
+          el('div', {}, [
+            el('p', { className: 'highlight-topic', textContent: text(item.topic) }),
+            el('h3', { textContent: text(item.title) })
+          ]),
+          el('div', {}, [
+            el('p', { className: 'highlight-summary', textContent: text(item.summary) }),
+            ...(text(item.tryIt) ? [el('p', { className: 'highlight-try' }, [el('strong', { textContent: 'Try it' }), text(item.tryIt)])] : [])
+          ])
+        ])));
+      }
+
+      async function loadHighlights(topic) {
+        controller?.abort();
+        controller = new AbortController();
+        activeTopic = topic;
+        updatePressed();
+        list.setAttribute('aria-busy', 'true');
+        setStatus('Loading highlights\u2026');
+        const query = topic ? `?topic=${encodeURIComponent(topic)}` : '';
+        try {
+          const data = await getJson(`/api/highlights${query}`, controller.signal);
+          const highlights = Array.isArray(data.highlights) ? data.highlights : [];
+          renderHighlights(highlights);
+          list.setAttribute('aria-busy', 'false');
+          const noun = highlights.length === 1 ? 'highlight' : 'highlights';
+          setStatus(highlights.length
+            ? `Showing ${highlights.length} ${noun}${topic ? ` in ${topic}` : ''}.`
+            : 'No highlights for this topic yet.');
+        } catch (error) {
+          if (error.name === 'AbortError') return;
+          list.replaceChildren();
+          showError('Highlights couldn\u2019t load from the content API. The keynote recap below still works.', () => loadHighlights(activeTopic));
+        }
+      }
+
+      async function init() {
+        list.setAttribute('aria-busy', 'true');
+        setStatus('Loading highlights\u2026');
+        try {
+          const data = await getJson('/api/topics');
+          renderFilters(Array.isArray(data.topics) ? data.topics : []);
+          await loadHighlights('');
+        } catch (error) {
+          filterGroup.replaceChildren();
+          list.replaceChildren();
+          showError('Highlights couldn\u2019t load from the content API. The keynote recap below still works.', init);
+        }
+      }
+
+      init();
+    })();
   </script>
 </body>
 </html>
