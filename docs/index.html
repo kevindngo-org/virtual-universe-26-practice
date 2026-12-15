@@ -91,6 +91,18 @@
     details[open] summary { color: var(--ink); font-weight: 600; }
     details p { font-size: .93em; line-height: 1.6; margin: 0 0 14px; color: var(--muted); }
     code { font-family: "SFMono-Regular", Consolas, monospace; font-size: .9em; color: var(--ink); background: #f0f3f1; border: 1px solid #e3e9e5; border-radius: 3px; padding: 1px 3px; overflow-wrap: anywhere; }
+    .keynote-highlights { max-width: var(--content-width); margin: 0 auto; padding: 36px clamp(24px, 5vw, 54px); border: 1px solid var(--line); border-bottom: 0; }
+    .highlight-filters { display: flex; flex-wrap: wrap; gap: 8px; }
+    .highlight-filter { min-height: 44px; padding: 8px 14px; border: 1px solid var(--line); border-radius: 5px; background: #fff; color: var(--ink); cursor: pointer; overflow-wrap: anywhere; }
+    .highlight-filter:hover, .highlight-filter[aria-pressed="true"] { border-color: var(--green); color: #096b26; }
+    .highlight-filter[aria-pressed="true"] { background: var(--field); font-weight: 600; }
+    .highlight-status { margin: 16px 0; color: var(--muted); font-size: 14px; }
+    .highlight-list { list-style: none; margin: 0; padding: 0; }
+    .highlight-list li { border-top: 1px solid var(--line); padding: 16px 0; line-height: 1.5; overflow-wrap: anywhere; }
+    .highlight-list li:last-child { padding-bottom: 0; }
+    .highlight-list h3 { margin: 0; font-size: 18px; }
+    .highlight-list p { max-width: 72ch; margin: 6px 0 0; }
+    .highlight-topic { color: var(--muted); font-size: 14px; }
     .keynote-cta { max-width: var(--content-width); margin-inline: auto; padding: 48px 24px; text-align: center; background: var(--field); border: 1px solid var(--line); border-top: 3px solid var(--green); }
     .keynote-cta .description { margin-inline: auto; }
     footer { max-width: var(--content-width); margin-inline: auto; padding: 20px 26px; display: flex; justify-content: space-between; gap: 12px 24px; flex-wrap: wrap; font-size: 12px; line-height: 1.5; color: var(--muted); }
@@ -203,6 +215,14 @@
           </div>
         </section>
       </div>
+      <section class="keynote-highlights" id="keynote-highlights" aria-labelledby="highlights-heading" data-api-base="http://localhost:3001">
+        <h2 id="highlights-heading">Keynote highlights</h2>
+        <div class="highlight-filters" role="group" aria-label="Filter highlights by topic"></div>
+        <p class="highlight-status" role="status" tabindex="-1"></p>
+        <button class="highlight-filter" type="button" data-retry hidden>Retry</button>
+        <ul class="highlight-list" role="list"></ul>
+        <noscript>Enable JavaScript to load the highlights, or explore the keynote below.</noscript>
+      </section>
       <section class="keynote-cta" aria-labelledby="keynote-heading">
         <h2 id="keynote-heading">Catch up on the keynote highlights</h2>
         <p class="description">Explore the biggest announcements from GitHub Universe and see what's next.</p>
@@ -214,6 +234,7 @@
       <p>Need the app? <a href=" https://github.com/features/ai/github-app?utm_source=virtual-universe-26-insider-resources-cta-top-app-download&utm_medium=web&utm_campaign=universe-2026">Download GitHub Copilot</a></p>
     </footer>
   </div>
+  <script src="highlights.js" type="module"></script>
   <script>
     const screen = document.getElementById('terminal-screen');
     const terminalTitle = document.getElementById('terminal-title');

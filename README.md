@@ -48,6 +48,8 @@ Learn about:
 
 ## Section 3: GitHub Universe Highlights
 
+To preview the landing page, start the [content API](https://github.com/kevindngo-org/universe-content-api-practice) on port 3001, then run `python3 -m http.server 8000 --directory docs` from this repository and open <http://localhost:8000/>. Set `data-api-base` in `docs/index.html` to use another API origin. The keynote recap link is available even when the API is down.
+
 ### Putting it all together
 
 [![Open in Copilot App](https://img.shields.io/badge/Open_in_Copilot_App-238636?style=flat&logo=githubcopilot&logoColor=white)](https://github.com/copilot/app/launch?open=ghapp%3A%2F%2Fsession%2Fnew%3Frepo%3Doctodemo%252Fvirtual-universe-26%26canvas%3Duniverse-cheatsheet-artifact)
